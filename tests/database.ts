@@ -13,6 +13,8 @@ export function setupTestDatabase() {
   beforeAll(async () => {
     process.env.MONGODB_URI = uri;
     await dbConnect();
+    // Los índices se crean en segundo plano: se espera a que estén todos.
+    await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
   });
 
   beforeEach(async () => {

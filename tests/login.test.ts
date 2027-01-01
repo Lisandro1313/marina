@@ -12,9 +12,10 @@ beforeEach(async () => {
 });
 
 it('acepta la clave correcta sin importar las mayúsculas del email', async () => {
+  const account = await User.findOne();
   const user = await checkCredentials(' Admin@Test.com ', 'una-clave-larga', '10.3.0.1');
-  expect(user).toMatchObject({ email: 'admin@test.com', role: 'admin' });
-  expect(user).not.toHaveProperty('password');
+  expect(user?.id).toBe(account?.id);
+  expect(JSON.stringify(user)).not.toContain(account?.password);
 });
 
 it('responde igual con una clave mala y con un email que no existe', async () => {
@@ -26,7 +27,7 @@ it('no deja pasar operadores de Mongo', async () => {
   expect(await checkCredentials({ $ne: null }, 'una-clave-larga', '10.3.0.3')).toBeNull();
 });
 
-it('bloquea después de ocho intentos', async () => {
+it('bloquea después de ocho intentos desde la misma IP', async () => {
   for (let attempt = 0; attempt < 8; attempt++) {
     await checkCredentials('admin@test.com', 'mala', '10.3.0.4');
   }

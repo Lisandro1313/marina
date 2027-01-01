@@ -6,9 +6,13 @@ import * as reorder from '@/app/api/products/reorder/route';
 import * as products from '@/app/api/products/route';
 import * as settings from '@/app/api/settings/route';
 import * as upload from '@/app/api/upload/route';
+import { setupTestDatabase } from './database';
 import { jsonRequest, withId } from './helpers';
+import { signInAs } from './session';
 
 vi.mock('next-auth/next', () => ({ getServerSession: vi.fn() }));
+
+setupTestDatabase();
 
 const id = '64b000000000000000000001';
 
@@ -32,7 +36,7 @@ describe.each(adminRoutes)('%s', (_name, callRoute) => {
   });
 
   it('responde 403 si la cuenta no es admin', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({ user: { role: 'user' } });
+    await signInAs('user');
     expect((await callRoute()).status).toBe(403);
   });
 });

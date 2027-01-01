@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PATCH } from '@/app/api/orders/[id]/route';
 import { DELETE, PUT } from '@/app/api/products/[id]/route';
 import { POST as REORDER } from '@/app/api/products/reorder/route';
@@ -10,12 +10,12 @@ import { getActiveProducts, getSettings } from '@/lib/store';
 import Product from '@/models/Product';
 import { setupTestDatabase } from './database';
 import { jsonRequest, validProduct, withId } from './helpers';
+import { signInAs } from './session';
 
-vi.mock('next-auth/next', () => ({
-  getServerSession: vi.fn().mockResolvedValue({ user: { role: 'admin' } }),
-}));
+vi.mock('next-auth/next', () => ({ getServerSession: vi.fn() }));
 
 setupTestDatabase();
+beforeEach(() => signInAs('admin'));
 
 describe('productos', () => {
   it('crea, edita y borra', async () => {
