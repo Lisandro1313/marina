@@ -1,95 +1,73 @@
 'use client';
 
-import { useState } from 'react';
 import { signIn } from 'next-auth/react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const router = useRouter();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     setLoading(true);
+    setError('');
 
-    try {
-      const result = await signIn('credentials', {
-        email,
-        password,
-        redirect: false,
-      });
+    const result = await signIn('credentials', {
+      email: form.get('email'),
+      password: form.get('password'),
+      redirect: false,
+    }).catch(() => undefined);
 
-      if (result?.error) {
-        setError('Credenciales incorrectas');
-        setLoading(false);
-        return;
-      }
-
-      router.push('/admin/dashboard');
+    if (result?.ok) {
+      router.replace('/admin/productos');
       router.refresh();
-    } catch {
-      setError('Error al iniciar sesión');
-      setLoading(false);
+      return;
     }
+    setError(loginErrorMessage(result?.error));
+    setLoading(false);
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200">
-      <div className="bg-white p-8 rounded-lg shadow-xl w-full max-w-md">
-        <h1 className="text-3xl font-bold text-center mb-8 text-gray-900">
-          Marina Bikinis Admin
-        </h1>
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded">
-              {error}
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-900 mb-2">
-              Email
-            </label>
-            <input
-              type="email"
-              id="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent text-gray-900"
-              placeholder="admin@marinabikinis.com"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-900 mb-2">
-              Contraseña
-            </label>
-            <input
-              type="password"
-              id="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent text-gray-900"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-pink-500 hover:bg-pink-600 text-white font-semibold py-3 rounded-lg transition-colors disabled:bg-gray-400"
-          >
-            {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
-          </button>
-        </form>
-      </div>
-    </div>
+    <main className="flex min-h-dvh items-center justify-center bg-foam px-4">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm bg-white p-8">
+        <h1 className="text-4xl">Administración</h1>
+        <p className="mt-2 text-ink-soft">Marina Bikinis</p>
+        <label className="mt-8 block">
+          <span className="field-label">Email</span>
+          <input name="email" type="email" required autoComplete="username" className="field" />
+        </label>
+        <label className="mt-4 block">
+          <span className="field-label">Contraseña</span>
+          <input
+            name="password"
+            type="password"
+            required
+            autoComplete="current-password"
+            className="field"
+          />
+        </label>
+        {error && (
+          <p role="alert" className="mt-4 border-l-4 border-coral bg-foam p-3">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={loading} className="button mt-6 w-full">
+          {loading ? 'Entrando...' : 'Entrar'}
+        </button>
+        <Link href="/" className="mt-4 block text-center underline">
+          Volver a la tienda
+        </Link>
+      </form>
+    </main>
   );
+}
+
+function loginErrorMessage(error?: string | null) {
+  if (error === 'CredentialsSignin') return 'El email o la contraseña no son correctos.';
+  if (error?.startsWith('Hiciste demasiados intentos')) return error;
+  return 'No se pudo iniciar sesión. Probá de nuevo en un rato.';
 }
