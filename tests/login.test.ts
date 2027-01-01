@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { checkCredentials } from '@/lib/auth';
+import { countLoginAttempt } from '@/lib/login-attempts';
+import LoginAttempts from '@/models/LoginAttempts';
 import User from '@/models/User';
 import { setupTestDatabase } from './database';
 
@@ -34,4 +36,55 @@ it('bloquea después de ocho intentos desde la misma IP', async () => {
   await expect(checkCredentials('admin@test.com', 'una-clave-larga', '10.3.0.4')).rejects.toThrow(
     'demasiados intentos'
   );
+});
+
+describe('límite por cuenta', () => {
+  let lastIp = 0;
+  const tryLogin = (password: string, device?: string) =>
+    checkCredentials('admin@test.com', password, `10.4.0.${++lastIp}`, device);
+
+  async function exhaustAccount() {
+    for (let attempt = 0; attempt < 10; attempt++) await tryLogin('mala');
+  }
+
+  it('frena aunque cada intento llegue desde otra IP', async () => {
+    await exhaustAccount();
+    await expect(tryLogin('una-clave-larga')).rejects.toThrow('demasiados intentos');
+  });
+
+  it('cuenta bien los intentos simultáneos', async () => {
+    const results = await Promise.allSettled(Array.from({ length: 15 }, () => tryLogin('mala')));
+    expect(results.filter(({ status }) => status === 'rejected')).toHaveLength(5);
+  });
+
+  it('un extraño no deja afuera a la dueña en un navegador conocido', async () => {
+    const login = await tryLogin('una-clave-larga');
+    await exhaustAccount();
+    expect(await tryLogin('una-clave-larga', login?.deviceToken)).not.toBeNull();
+  });
+
+  it('un navegador conocido también tiene límite y se olvida al cambiar la clave', async () => {
+    const device = (await tryLogin('una-clave-larga'))?.deviceToken;
+    for (let attempt = 0; attempt < 10; attempt++) await tryLogin('mala', device);
+    await expect(tryLogin('una-clave-larga', device)).rejects.toThrow('demasiados intentos');
+
+    await User.updateOne({}, { password: await bcrypt.hash('clave-nueva-larga', 4) });
+    await exhaustAccount();
+    await expect(tryLogin('clave-nueva-larga', device)).rejects.toThrow('demasiados intentos');
+  });
+
+  it('el bloqueo termina solo a los quince minutos', async () => {
+    const start = 1_800_000_000_000;
+    for (let attempt = 0; attempt < 10; attempt++) await countLoginAttempt('cuenta', start);
+    await expect(countLoginAttempt('cuenta', start)).rejects.toThrow('demasiados intentos');
+    await expect(countLoginAttempt('cuenta', start + 15 * 60 * 1000)).resolves.toBeTypeOf('function');
+  });
+
+  it('Mongo borra los contadores viejos', async () => {
+    await LoginAttempts.init();
+    const indexes = await LoginAttempts.collection.indexes();
+    expect(indexes).toContainEqual(
+      expect.objectContaining({ key: { expiresAt: 1 }, expireAfterSeconds: 0 })
+    );
+  });
 });

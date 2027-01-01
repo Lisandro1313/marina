@@ -1,16 +1,20 @@
-import { createHash } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import type { NextAuthOptions } from 'next-auth';
 import { getServerSession } from 'next-auth/next';
 import CredentialsProvider from 'next-auth/providers/credentials';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
 import dbConnect from './mongodb';
 import { HttpError } from './http';
+import { countLoginAttempt } from './login-attempts';
 import { clientIp, rateLimit } from './rate-limit';
 import User from '@/models/User';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const EIGHT_HOURS = 8 * 60 * 60;
+const SIX_MONTHS = 180 * 24 * 60 * 60;
+const DEVICE_COOKIE = 'marina-dispositivo';
 
 // Hash de una clave descartada. Si el email no existe se compara contra este,
 // para que la respuesta tarde lo mismo y no delate qué cuentas hay.
@@ -20,17 +24,43 @@ const DUMMY_HASH = '$2b$10$UlmqhQQazy4zOQuHCeKwYOA3twSQCtKgQdEhUjbOCARJ.r8UpwK/a
 export const passwordVersion = (passwordHash: string) =>
   createHash('sha256').update(passwordHash).digest('hex').slice(0, 16);
 
-export async function checkCredentials(email: unknown, password: unknown, ip: string) {
+// Marca un navegador donde la dueña ya entró. Deja de valer si cambia la clave.
+export const deviceToken = (email: string, passwordHash: string) =>
+  createHmac('sha256', process.env.NEXTAUTH_SECRET!).update(`${email}:${passwordHash}`).digest('hex');
+
+function isSameToken(received: string, expected: string) {
+  const [a, b] = [Buffer.from(received), Buffer.from(expected)];
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function checkCredentials(
+  email: unknown,
+  password: unknown,
+  ip: string,
+  device = ''
+) {
   // Sin este control, un email como { $ne: null } llegaría a Mongo como operador.
   if (typeof email !== 'string' || typeof password !== 'string') return null;
   rateLimit(`login:${ip}`, 8, FIFTEEN_MINUTES);
 
   await dbConnect();
-  const user = await User.findOne({ email: email.trim().toLowerCase() });
+  const account = email.trim().toLowerCase();
+  const user = await User.findOne({ email: account });
+
+  // Los navegadores conocidos cuentan aparte: si un extraño agota los intentos
+  // de la cuenta, la dueña igual puede entrar desde el suyo.
+  const isKnownDevice = !!user && isSameToken(device, deviceToken(user.email, user.password));
+  const clearAttempts = await countLoginAttempt(`${isKnownDevice ? 'device' : 'account'}:${account}`);
+
   const passwordMatches = await bcrypt.compare(password, user?.password ?? DUMMY_HASH);
   if (!user || !passwordMatches) return null;
 
-  return { id: user._id.toString(), passwordVersion: passwordVersion(user.password) };
+  await clearAttempts();
+  return {
+    id: user._id.toString(),
+    passwordVersion: passwordVersion(user.password),
+    deviceToken: deviceToken(user.email, user.password),
+  };
 }
 
 export const authOptions: NextAuthOptions = {
@@ -38,12 +68,25 @@ export const authOptions: NextAuthOptions = {
     CredentialsProvider({
       name: 'Credentials',
       credentials: { email: { type: 'email' }, password: { type: 'password' } },
-      authorize: (credentials, request) =>
-        checkCredentials(
+      async authorize(credentials, request) {
+        const cookieStore = await cookies();
+        const user = await checkCredentials(
           credentials?.email,
           credentials?.password,
-          clientIp(new Headers(request.headers as Record<string, string>))
-        ),
+          clientIp(new Headers(request.headers as Record<string, string>)),
+          cookieStore.get(DEVICE_COOKIE)?.value
+        );
+        if (!user) return null;
+
+        cookieStore.set(DEVICE_COOKIE, user.deviceToken, {
+          httpOnly: true,
+          sameSite: 'strict',
+          secure: process.env.NODE_ENV === 'production',
+          path: '/api/auth',
+          maxAge: SIX_MONTHS,
+        });
+        return { id: user.id, passwordVersion: user.passwordVersion };
+      },
     }),
   ],
   callbacks: {
