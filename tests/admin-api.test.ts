@@ -30,6 +30,14 @@ describe('productos', () => {
     expect((await DELETE(jsonRequest({}), withId(id))).status).toBe(404);
   });
 
+  it('editar sin mandar el stock no pisa lo que descontó un pedido', async () => {
+    const product = await Product.create({ ...validProduct, stock: 3 });
+    const changes: Partial<typeof validProduct> = { ...validProduct, name: 'Otro nombre' };
+    delete changes.stock;
+    expect((await PUT(jsonRequest(changes), withId(product._id.toString()))).status).toBe(200);
+    expect(await Product.findById(product._id)).toMatchObject({ name: 'Otro nombre', stock: 3 });
+  });
+
   it('no acepta imágenes de otros sitios ni precios en cero', async () => {
     const foreignImage = { ...validProduct, images: ['https://ejemplo.com/foto.jpg'] };
     expect((await POST(jsonRequest(foreignImage))).status).toBe(400);

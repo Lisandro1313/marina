@@ -52,6 +52,9 @@ export const productSchema = z.object({
   active: z.boolean('Visible: valor inválido'),
 });
 
+// Al editar, el stock solo llega si la dueña lo cambió.
+export const productChangesSchema = productSchema.partial({ stock: true });
+
 export const reorderSchema = z.object({
   productIds: z.array(objectId, 'Lista de productos inválida').min(1).max(500),
 });

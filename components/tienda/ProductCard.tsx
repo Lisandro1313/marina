@@ -26,6 +26,7 @@ export default function ProductCard({ product }: { product: Product }) {
       </h3>
       <p className="text-sm text-ink-soft">{capitalize(product.category)}</p>
       <p className="mt-1 font-semibold">{formatPrice(product.price)}</p>
+      {product.stock === 0 && <p className="text-sm text-coral">Sin stock</p>}
     </Link>
   );
 }

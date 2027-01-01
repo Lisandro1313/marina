@@ -20,7 +20,7 @@ async function createProduct(changes = {}) {
 
 describe('POST /api/orders', () => {
   it('usa el precio de la base aunque el navegador mande otro', async () => {
-    const productId = await createProduct({ price: 52000 });
+    const productId = await createProduct({ price: 52000, stock: 2 });
     const response = await sendOrder({
       items: [{ productId, size: 'M', quantity: 2, price: 1 }],
       customer,

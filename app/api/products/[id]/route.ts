@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { HttpError, readJson, requireObjectId, withErrors } from '@/lib/http';
 import dbConnect from '@/lib/mongodb';
-import { productSchema } from '@/lib/validation';
+import { productChangesSchema } from '@/lib/validation';
 import Product from '@/models/Product';
 
 type Context = { params: Promise<{ id: string }> };
@@ -10,7 +10,7 @@ type Context = { params: Promise<{ id: string }> };
 export const PUT = withErrors(async (request: Request, { params }: Context) => {
   await requireAdmin();
   const id = requireObjectId((await params).id);
-  const input = productSchema.parse(await readJson(request));
+  const input = productChangesSchema.parse(await readJson(request));
 
   await dbConnect();
   const product = await Product.findByIdAndUpdate(id, input);

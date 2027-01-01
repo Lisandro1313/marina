@@ -42,7 +42,7 @@ async function main() {
       images: photos.map(photo),
       description,
       sizes: ['S', 'M', 'L', 'XL'],
-      stock: 1,
+      stock: 5,
       active: true,
       order,
     }))

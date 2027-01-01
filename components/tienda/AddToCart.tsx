@@ -72,8 +72,8 @@ export default function AddToCart({ product, whatsappNumber }: { product: Produc
       </details>
 
       <div className="mt-6 grid gap-3">
-        <button onClick={handleAdd} className="button">
-          Agregar al pedido
+        <button onClick={handleAdd} disabled={product.stock === 0} className="button">
+          {product.stock === 0 ? 'Sin stock' : 'Agregar al pedido'}
         </button>
         <a
           href={whatsappUrl(whatsappNumber, `Hola! Quiero consultar por ${product.name}`)}

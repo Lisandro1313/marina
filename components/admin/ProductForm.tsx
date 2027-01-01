@@ -23,7 +23,6 @@ export default function ProductForm({ product }: { product?: Product }) {
       name: form.get('name'),
       description: form.get('description'),
       price: Number(form.get('price')),
-      stock: Number(form.get('stock')),
       category: form.get('category'),
       style: form.get('style'),
       pattern: form.get('pattern'),
@@ -33,12 +32,15 @@ export default function ProductForm({ product }: { product?: Product }) {
       active: form.get('active') === 'on',
       images,
     };
+    // Si no lo tocó, no se manda: pudo bajar por un pedido con el formulario abierto.
+    const stock = Number(form.get('stock'));
+    const changes = stock === product?.stock ? data : { ...data, stock };
 
     setSaving(true);
     setError('');
     try {
-      if (product) await sendJson('PUT', `/api/products/${product._id}`, data);
-      else await sendJson('POST', '/api/products', data);
+      if (product) await sendJson('PUT', `/api/products/${product._id}`, changes);
+      else await sendJson('POST', '/api/products', changes);
       router.push('/admin/productos');
       router.refresh();
     } catch (reason) {
@@ -75,8 +77,8 @@ export default function ProductForm({ product }: { product?: Product }) {
           name="stock"
           type="number"
           min={0}
-          defaultValue={product?.stock ?? 0}
-          hint="Para tu control. No se muestra ni frena los pedidos."
+          defaultValue={product?.stock ?? 1}
+          hint="Unidades en total, sumando talles. Baja con cada pedido; con 0 no se puede pedir."
         />
         <FormField label="Estilo" name="style" defaultValue={product?.style} />
         <FormField label="Estampado" name="pattern" defaultValue={product?.pattern} />

@@ -3,6 +3,7 @@ import { ORDER_STATUSES, type Order, type OrderItem } from '@/lib/types';
 
 interface OrderDoc extends Omit<Order, '_id' | 'createdAt' | 'items'> {
   items: (OrderItem & { product: Types.ObjectId })[];
+  holdsStock?: boolean;
 }
 
 // Nombre y precio se copian: el pedido tiene que seguir igual aunque después
@@ -32,6 +33,7 @@ const orderSchema = new mongoose.Schema<OrderDoc>(
     totalAmount: { type: Number, required: true },
     status: { type: String, enum: ORDER_STATUSES, default: 'pendiente' },
     notes: String,
+    holdsStock: Boolean,
   },
   { timestamps: true }
 );
