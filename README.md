@@ -15,6 +15,7 @@ Online store for a handmade swimwear brand: catalog, orders that end in a WhatsA
 
 **Admin panel** (`/admin`)
 - Create, edit, hide, delete and drag to reorder products
+- Stock that goes down with each order and comes back when it is canceled
 - Orders with status and a link to reply to the customer
 - Visits, most viewed products and WhatsApp inquiries
 - Contact details, home page texts and photos
@@ -52,6 +53,12 @@ npm run dev
 
 The admin account is `admin@bikimar.com`; set `ADMIN_LOGIN` to use another email. Running the script again changes the password.
 
+The script lists any other admin accounts it finds. Delete the ones you don't use, including accounts left from earlier versions:
+
+```bash
+node scripts/create-admin.mjs --delete old-account@example.com
+```
+
 The build needs no environment variables. They are read when used, and a missing one shows up in the server log by name.
 
 ## Tests
@@ -80,6 +87,9 @@ tests
 - Order prices and names come from the database. The browser only sends product, size and quantity.
 - All input is validated with Zod, which also drops unknown fields.
 - Uploads go through the server, signed, after checking size and file signature. Cloudinary does not need an open upload preset.
-- Login, orders and analytics have rate limits. They live in memory, so each server instance counts on its own.
+- Every admin request looks up the account in the database. Deleting it, changing its password or removing its role ends open sessions. A session lasts 8 hours at most, even if it is in use.
+- Login allows 10 attempts per account every 15 minutes, counted in MongoDB. A browser where the owner already signed in has its own count, so a stranger cannot lock the owner out of it. Running `create-admin.mjs` also clears the block.
+- Login, orders and analytics also have limits per IP. They live in memory, so each server instance counts on its own, and they rely on Vercel setting `x-real-ip`.
+- Stock goes down in one conditional update, so two customers cannot order the last unit. Canceling an order gives the stock back.
 - Visits are counted with a hash that changes every day. IP addresses are not stored.
 - The CSP still allows inline scripts, which Next.js needs unless every page uses a nonce.
