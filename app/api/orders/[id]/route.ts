@@ -1,88 +1,29 @@
-import { NextRequest, NextResponse } from 'next/server';
-import connectDB from '@/lib/mongodb';
+import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/auth';
+import { HttpError, readJson, requireObjectId, withErrors } from '@/lib/http';
+import dbConnect from '@/lib/mongodb';
+import { orderStatusSchema } from '@/lib/validation';
 import Order from '@/models/Order';
-import { getServerSession } from 'next-auth/next';
-import { authOptions } from '@/lib/auth';
 
-// GET - Obtener una orden específica
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { id } = await params;
-  try {
-    await connectDB();
-    const order = await Order.findById(id);
+type Context = { params: Promise<{ id: string }> };
 
-    if (!order) {
-      return NextResponse.json({ error: 'Orden no encontrada' }, { status: 404 });
-    }
+export const PATCH = withErrors(async (request: Request, { params }: Context) => {
+  await requireAdmin();
+  const id = requireObjectId((await params).id);
+  const { status } = orderStatusSchema.parse(await readJson(request));
 
-    return NextResponse.json(order);
-  } catch (error) {
-    console.error('Error al obtener orden:', error);
-    return NextResponse.json({ error: 'Error al obtener orden' }, { status: 500 });
-  }
-}
+  await dbConnect();
+  const order = await Order.findByIdAndUpdate(id, { status });
+  if (!order) throw new HttpError(404, 'Ese pedido no existe');
+  return NextResponse.json({ status });
+});
 
-// PATCH - Actualizar estado de orden (solo admin)
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { id } = await params;
-  try {
-    const session = await getServerSession(authOptions);
-    
-    if (!session?.user) {
-      return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-    }
+export const DELETE = withErrors(async (_request: Request, { params }: Context) => {
+  await requireAdmin();
+  const id = requireObjectId((await params).id);
 
-    await connectDB();
-    const body = await request.json();
-    const { status, notes } = body;
-
-    const order = await Order.findById(id);
-
-    if (!order) {
-      return NextResponse.json({ error: 'Orden no encontrada' }, { status: 404 });
-    }
-
-    if (status) order.status = status;
-    if (notes !== undefined) order.notes = notes;
-
-    await order.save();
-
-    return NextResponse.json(order);
-  } catch (error) {
-    console.error('Error al actualizar orden:', error);
-    return NextResponse.json({ error: 'Error al actualizar orden' }, { status: 500 });
-  }
-}
-
-// DELETE - Eliminar orden (solo admin)
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { id } = await params;
-  try {
-    const session = await getServerSession(authOptions);
-    
-    if (!session?.user) {
-      return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-    }
-
-    await connectDB();
-    const order = await Order.findByIdAndDelete(id);
-
-    if (!order) {
-      return NextResponse.json({ error: 'Orden no encontrada' }, { status: 404 });
-    }
-
-    return NextResponse.json({ message: 'Orden eliminada exitosamente' });
-  } catch (error) {
-    console.error('Error al eliminar orden:', error);
-    return NextResponse.json({ error: 'Error al eliminar orden' }, { status: 500 });
-  }
-}
+  await dbConnect();
+  const order = await Order.findByIdAndDelete(id);
+  if (!order) throw new HttpError(404, 'Ese pedido no existe');
+  return new NextResponse(null, { status: 204 });
+});

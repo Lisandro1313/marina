@@ -1,178 +1,68 @@
 import { Resend } from 'resend';
+import { formatPrice } from './format';
+import type { OrderSummary } from './types';
+import { whatsappUrl } from './whatsapp';
 
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const HTML_ENTITIES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
 
-interface OrderItem {
-  name: string;
-  size: string;
-  quantity: number;
-  price: number;
-}
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
 
-interface OrderEmailData {
-  orderNumber: string;
-  customerName: string;
-  customerEmail: string;
-  customerPhone: string;
-  customerAddress: string;
-  items: OrderItem[];
-  total: number;
-}
+export function orderEmailHtml({ orderNumber, items, customer, totalAmount, notes }: OrderSummary) {
+  const details = {
+    Nombre: customer.name,
+    Teléfono: customer.phone,
+    Email: customer.email,
+    Envío: [customer.address, customer.city, customer.province].filter(Boolean).join(', '),
+    Notas: notes,
+  };
+  const detailRows = Object.entries(details)
+    .map(([label, value]) => (value ? `<p><strong>${label}:</strong> ${escapeHtml(value)}</p>` : ''))
+    .join('');
 
-export async function sendOrderNotification(orderData: OrderEmailData) {
-  // Si no hay API key de Resend configurada, skip silently
-  if (!resend) {
-    console.log('Resend API key not configured, skipping email notification');
-    return { success: true, skipped: true };
-  }
-
-  try {
-    const { data, error } = await resend.emails.send({
-      from: 'Marina Bikinis <pedidos@marinabikinis.com>',
-      to: [process.env.ADMIN_EMAIL || 'admin@marinabikinis.com'],
-      subject: `🎉 Nuevo Pedido #${orderData.orderNumber}`,
-      html: generateOrderEmailHTML(orderData),
-    });
-
-    if (error) {
-      console.error('Error sending email:', error);
-      return { success: false, error };
-    }
-
-    return { success: true, data };
-  } catch (error) {
-    console.error('Error in sendOrderNotification:', error);
-    return { success: false, error };
-  }
-}
-
-function generateOrderEmailHTML(orderData: OrderEmailData): string {
-  const itemsHTML = orderData.items
+  const itemRows = items
     .map(
-      (item) => `
-        <tr>
-          <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">
-            <strong>${item.name}</strong><br>
-            <span style="color: #6b7280; font-size: 14px;">Talla: ${item.size}</span>
-          </td>
-          <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; text-align: center;">
-            ${item.quantity}
-          </td>
-          <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; text-align: right;">
-            $${item.price}
-          </td>
-        </tr>
-      `
+      (item) =>
+        `<li>${item.quantity} x ${escapeHtml(item.productName)} (talle ${item.size}): ` +
+        `${formatPrice(item.price * item.quantity)}</li>`
     )
     .join('');
 
+  const replyUrl = whatsappUrl(
+    customer.phone,
+    `Hola ${customer.name}! Te escribo por tu pedido ${orderNumber}`
+  );
+
   return `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Nuevo Pedido</title>
-      </head>
-      <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f3f4f6;">
-        <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff;">
-          <!-- Header -->
-          <div style="background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%); padding: 40px 20px; text-align: center;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 28px; letter-spacing: 2px;">
-              MARINA BIKINIS
-            </h1>
-            <p style="color: #ffffff; margin: 10px 0 0 0; font-size: 16px;">
-              Nuevo Pedido Recibido
-            </p>
-          </div>
+    <div style="max-width:560px;margin:auto;font-family:Arial,sans-serif;color:#0e2f36">
+      <h1 style="font-size:22px">Pedido ${orderNumber}</h1>
+      <ul>${itemRows}</ul>
+      <p style="font-size:18px"><strong>Total: ${formatPrice(totalAmount)}</strong></p>
+      ${detailRows}
+      <p><a href="${escapeHtml(replyUrl)}">Responder por WhatsApp</a></p>
+    </div>`;
+}
 
-          <!-- Order Number -->
-          <div style="background-color: #fdf2f8; padding: 20px; text-align: center; border-bottom: 2px solid #ec4899;">
-            <p style="margin: 0; color: #6b7280; font-size: 14px;">Número de Pedido</p>
-            <h2 style="margin: 5px 0 0 0; color: #ec4899; font-size: 32px; letter-spacing: 1px;">
-              ${orderData.orderNumber}
-            </h2>
-          </div>
+// Nunca lanza: si el aviso falla, el pedido ya está guardado.
+export async function notifyOrder(order: OrderSummary) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const to = process.env.ADMIN_EMAIL;
+  if (!apiKey || !to) return;
 
-          <!-- Customer Info -->
-          <div style="padding: 30px 20px; border-bottom: 1px solid #e5e7eb;">
-            <h3 style="margin: 0 0 20px 0; color: #111827; font-size: 18px;">
-              Datos del Cliente
-            </h3>
-            <table style="width: 100%; border-collapse: collapse;">
-              <tr>
-                <td style="padding: 8px 0; color: #6b7280; width: 120px;">Nombre:</td>
-                <td style="padding: 8px 0; color: #111827; font-weight: 600;">${orderData.customerName}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #6b7280;">Email:</td>
-                <td style="padding: 8px 0; color: #111827;">${orderData.customerEmail}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #6b7280;">Teléfono:</td>
-                <td style="padding: 8px 0; color: #111827;">${orderData.customerPhone}</td>
-              </tr>
-              <tr>
-                <td style="padding: 8px 0; color: #6b7280; vertical-align: top;">Dirección:</td>
-                <td style="padding: 8px 0; color: #111827;">${orderData.customerAddress}</td>
-              </tr>
-            </table>
-          </div>
-
-          <!-- Order Items -->
-          <div style="padding: 30px 20px;">
-            <h3 style="margin: 0 0 20px 0; color: #111827; font-size: 18px;">
-              Productos
-            </h3>
-            <table style="width: 100%; border-collapse: collapse; background-color: #ffffff;">
-              <thead>
-                <tr style="background-color: #f9fafb;">
-                  <th style="padding: 12px; text-align: left; color: #6b7280; font-weight: 600; border-bottom: 2px solid #e5e7eb;">
-                    Producto
-                  </th>
-                  <th style="padding: 12px; text-align: center; color: #6b7280; font-weight: 600; border-bottom: 2px solid #e5e7eb;">
-                    Cantidad
-                  </th>
-                  <th style="padding: 12px; text-align: right; color: #6b7280; font-weight: 600; border-bottom: 2px solid #e5e7eb;">
-                    Precio
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                ${itemsHTML}
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Total -->
-          <div style="padding: 20px; background-color: #fdf2f8;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <p style="margin: 0; color: #6b7280; font-size: 18px;">Total:</p>
-              <p style="margin: 0; color: #ec4899; font-size: 32px; font-weight: bold;">
-                $${orderData.total}
-              </p>
-            </div>
-          </div>
-
-          <!-- Action Button -->
-          <div style="padding: 30px 20px; text-align: center;">
-            <a href="https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER}?text=Hola!%20Consulto%20por%20el%20pedido%20${orderData.orderNumber}" 
-               style="display: inline-block; background: linear-gradient(135deg, #25D366 0%, #128C7E 100%); color: #ffffff; text-decoration: none; padding: 15px 40px; border-radius: 8px; font-weight: bold; font-size: 16px;">
-              💬 Contactar Cliente por WhatsApp
-            </a>
-          </div>
-
-          <!-- Footer -->
-          <div style="background-color: #111827; padding: 30px 20px; text-align: center;">
-            <p style="margin: 0; color: #9ca3af; font-size: 14px;">
-              © ${new Date().getFullYear()} Marina Bikinis Autora
-            </p>
-            <p style="margin: 10px 0 0 0; color: #6b7280; font-size: 12px;">
-              Diseños artesanales únicos • Bordados a mano con dedicación
-            </p>
-          </div>
-        </div>
-      </body>
-    </html>
-  `;
+  try {
+    const { error } = await new Resend(apiKey).emails.send({
+      from: process.env.EMAIL_FROM ?? 'Marina Bikinis <pedidos@marinabikinis.com>',
+      to,
+      subject: `Nuevo pedido ${order.orderNumber}`,
+      html: orderEmailHtml(order),
+    });
+    if (error) console.error('No se pudo enviar el aviso del pedido:', error);
+  } catch (error) {
+    console.error('No se pudo enviar el aviso del pedido:', error);
+  }
 }

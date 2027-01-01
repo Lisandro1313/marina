@@ -1,47 +1,27 @@
 import mongoose from 'mongoose';
 
-const MONGODB_URI = process.env.MONGODB_URI!;
+// El módulo se vuelve a evaluar con cada recarga en desarrollo: la conexión
+// se guarda en globalThis para no abrir una nueva cada vez.
+const globalForMongoose = globalThis as unknown as {
+  mongooseConnection?: Promise<typeof mongoose>;
+};
 
-if (!MONGODB_URI) {
-  throw new Error('Por favor define la variable MONGODB_URI en .env.local');
-}
-
-interface MongooseCache {
-  conn: typeof mongoose | null;
-  promise: Promise<typeof mongoose> | null;
-}
-
-declare global {
-  var mongoose: MongooseCache | undefined;
-}
-
-let cached: MongooseCache = global.mongoose || { conn: null, promise: null };
-
-if (!global.mongoose) {
-  global.mongoose = cached;
-}
-
-async function dbConnect() {
-  if (cached.conn) {
-    return cached.conn;
+export default async function dbConnect() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    throw new Error('Falta la variable de entorno MONGODB_URI');
   }
 
-  if (!cached.promise) {
-    const opts = {
-      bufferCommands: false,
-    };
-
-    cached.promise = mongoose.connect(MONGODB_URI, opts);
-  }
+  globalForMongoose.mongooseConnection ??= mongoose.connect(uri, {
+    bufferCommands: false,
+    serverSelectionTimeoutMS: 5000,
+  });
 
   try {
-    cached.conn = await cached.promise;
-  } catch (e) {
-    cached.promise = null;
-    throw e;
+    return await globalForMongoose.mongooseConnection;
+  } catch (error) {
+    // Si no se borra, un corte momentáneo deja el error guardado para siempre.
+    globalForMongoose.mongooseConnection = undefined;
+    throw error;
   }
-
-  return cached.conn;
 }
-
-export default dbConnect;

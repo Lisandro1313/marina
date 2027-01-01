@@ -1,91 +1,28 @@
-import mongoose from 'mongoose';
+import mongoose, { type Model } from 'mongoose';
+import { CATEGORIES, SIZES, type Product } from '@/lib/types';
 
-export interface IProduct extends mongoose.Document {
-  name: string;
-  description: string;
-  price: number;
-  images: string[];
-  category: string;
-  style?: string;
-  pattern?: string;
-  stitching?: string;
-  sizes: string[];
-  colors: string[];
-  stock: number;
-  order: number;
-  active: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
+type ProductDoc = Omit<Product, '_id'> & { order: number };
 
-const ProductSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: [true, 'Nombre es requerido'],
-    trim: true,
+const productSchema = new mongoose.Schema<ProductDoc>(
+  {
+    name: { type: String, required: true, trim: true },
+    description: { type: String, required: true },
+    price: { type: Number, required: true, min: 0 },
+    images: { type: [String], required: true },
+    category: { type: String, required: true, enum: CATEGORIES },
+    style: { type: String, trim: true },
+    pattern: { type: String, trim: true },
+    stitching: { type: String, trim: true },
+    sizes: { type: [String], default: [...SIZES] },
+    colors: { type: [String], default: [] },
+    stock: { type: Number, default: 0, min: 0 },
+    order: { type: Number, default: 0 },
+    active: { type: Boolean, default: true },
   },
-  description: {
-    type: String,
-    required: [true, 'Descripción es requerida'],
-  },
-  price: {
-    type: Number,
-    required: [true, 'Precio es requerido'],
-    min: 0,
-  },
-  images: {
-    type: [String],
-    required: [true, 'Al menos una imagen es requerida'],
-    validate: {
-      validator: function(v: string[]) {
-        return v && v.length > 0;
-      },
-      message: 'Debe haber al menos una imagen',
-    },
-  },
-  category: {
-    type: String,
-    required: [true, 'Categoría es requerida'],
-    enum: ['bikini', 'enteriza', 'tankini', 'pareo', 'accesorio'],
-  },
-  style: {
-    type: String,
-    trim: true,
-  },
-  pattern: {
-    type: String,
-    trim: true,
-  },
-  stitching: {
-    type: String,
-    trim: true,
-  },
-  sizes: {
-    type: [String],
-    default: ['S', 'M', 'L', 'XL'],
-  },
-  colors: {
-    type: [String],
-    default: [],
-  },
-  stock: {
-    type: Number,
-    default: 0,
-    min: 0,
-  },
-  order: {
-    type: Number,
-    default: 0,
-  },
-  active: {
-    type: Boolean,
-    default: true,
-  },
-}, {
-  timestamps: true,
-});
+  { timestamps: true }
+);
 
-// Índice para ordenamiento
-ProductSchema.index({ order: 1 });
+productSchema.index({ order: 1 });
 
-export default mongoose.models.Product || mongoose.model<IProduct>('Product', ProductSchema);
+export default (mongoose.models.Product as Model<ProductDoc>) ||
+  mongoose.model<ProductDoc>('Product', productSchema);

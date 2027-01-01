@@ -1,83 +1,40 @@
-import mongoose from 'mongoose';
+import mongoose, { type Model, type Types } from 'mongoose';
+import { ORDER_STATUSES, type Order, type OrderItem } from '@/lib/types';
 
-export interface IOrderItem {
-  product: mongoose.Types.ObjectId;
-  productName: string;
-  productImage: string;
-  price: number;
-  quantity: number;
-  size: string;
+interface OrderDoc extends Omit<Order, '_id' | 'createdAt' | 'items'> {
+  items: (OrderItem & { product: Types.ObjectId })[];
 }
 
-export interface IOrder extends mongoose.Document {
-  orderNumber: string;
-  items: IOrderItem[];
-  customer: {
-    name: string;
-    email: string;
-    phone: string;
-    address: string;
-    city: string;
-    province: string;
-    postalCode?: string;
-  };
-  totalAmount: number;
-  status: 'pendiente' | 'preparando' | 'enviado' | 'entregado' | 'cancelado';
-  notes?: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
+// Nombre y precio se copian: el pedido tiene que seguir igual aunque después
+// cambie el producto.
 const orderItemSchema = new mongoose.Schema({
-  product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
+  product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
   productName: { type: String, required: true },
   productImage: { type: String, required: true },
   price: { type: Number, required: true },
   quantity: { type: Number, required: true, min: 1 },
-  size: { type: String, required: true, enum: ['S', 'M', 'L', 'XL'] },
+  size: { type: String, required: true },
 });
 
-const orderSchema = new mongoose.Schema(
+const orderSchema = new mongoose.Schema<OrderDoc>(
   {
-    orderNumber: {
-      type: String,
-      required: true,
-      unique: true,
-    },
+    orderNumber: { type: String, required: true, unique: true },
     items: [orderItemSchema],
     customer: {
       name: { type: String, required: true },
-      email: { type: String, required: true },
       phone: { type: String, required: true },
-      address: { type: String, required: true },
-      city: { type: String, required: true },
-      province: { type: String, required: true },
-      postalCode: { type: String },
+      email: String,
+      address: String,
+      city: String,
+      province: String,
+      postalCode: String,
     },
-    totalAmount: {
-      type: Number,
-      required: true,
-    },
-    status: {
-      type: String,
-      enum: ['pendiente', 'preparando', 'enviado', 'entregado', 'cancelado'],
-      default: 'pendiente',
-    },
+    totalAmount: { type: Number, required: true },
+    status: { type: String, enum: ORDER_STATUSES, default: 'pendiente' },
     notes: String,
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
-// Generar número de orden automático
-orderSchema.pre('save', async function () {
-  if (this.isNew && !this.orderNumber) {
-    const count = await mongoose.models.Order.countDocuments();
-    this.orderNumber = `BK${String(count + 1).padStart(6, '0')}`;
-  }
-});
-
-const Order = mongoose.models.Order || mongoose.model<IOrder>('Order', orderSchema);
-
-export default Order;
+export default (mongoose.models.Order as Model<OrderDoc>) ||
+  mongoose.model<OrderDoc>('Order', orderSchema);
