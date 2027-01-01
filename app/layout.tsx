@@ -1,38 +1,27 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-import { Providers } from "@/components/Providers";
+import type { Metadata } from 'next';
+import { Bricolage_Grotesque, Figtree } from 'next/font/google';
+import './globals.css';
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const bricolage = Bricolage_Grotesque({
+  variable: '--font-bricolage',
+  subsets: ['latin'],
+  axes: ['wdth'],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const figtree = Figtree({ variable: '--font-figtree', subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: "Marina Bikinis Autora - Trajes de Baño Artesanales",
-  description: "Diseños únicos bordados a mano. Bikinis artesanales con dedicación.",
-  icons: {
-    icon: '/favicon.png',
+  title: {
+    default: 'Marina Bikinis de autora',
+    template: '%s | Marina Bikinis',
   },
+  description: 'Bikinis de autora bordados a mano, con envíos a todo el país.',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        <Providers>{children}</Providers>
-      </body>
+    <html lang="es-AR">
+      <body className={`${bricolage.variable} ${figtree.variable} antialiased`}>{children}</body>
     </html>
   );
 }

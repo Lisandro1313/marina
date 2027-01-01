@@ -1,249 +1,114 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ink: #0e2f36;
+  --color-ink-soft: #4a6369;
+  --color-foam: #eef4f3;
+  --color-line: #cfdcda;
+  --color-coral: #c2371f;
+  --color-sea: #0f7275;
+  --color-whatsapp: #0f7a41;
+  --font-sans: var(--font-figtree);
+  --font-display: var(--font-bricolage);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #fff;
+  color: var(--color-ink);
+  font-family: var(--font-figtree), system-ui, sans-serif;
 }
 
-/* Fix para inputs - texto visible */
-input, textarea, select {
-  color: #000 !important;
-  background: #fff !important;
+:focus-visible {
+  outline: 3px solid var(--color-sea);
+  outline-offset: 2px;
 }
 
-input::placeholder, textarea::placeholder {
-  color: #6b7280 !important;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-bricolage), system-ui, sans-serif;
+    font-stretch: 78%;
+    font-weight: 700;
+    line-height: 1;
+    text-wrap: balance;
   }
-  to {
-    opacity: 1;
-  }
-}
 
-@keyframes fade-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
   }
 }
 
-@keyframes wave {
-  0%, 100% {
-    transform: translateY(0px) translateX(0px);
+@layer components {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0.625rem 1.5rem;
+    border: 1px solid var(--color-ink);
+    background: var(--color-ink);
+    color: #fff;
+    font-weight: 600;
+    transition: background-color 150ms, color 150ms;
   }
-  50% {
-    transform: translateY(-20px) translateX(10px);
+  .button:hover:not(:disabled) {
+    background: var(--color-sea);
+    border-color: var(--color-sea);
   }
-}
+  .button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .button-light {
+    background: transparent;
+    color: var(--color-ink);
+  }
+  .button-light:hover:not(:disabled) {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .button-whatsapp {
+    background: var(--color-whatsapp);
+    border-color: var(--color-whatsapp);
+  }
 
-@keyframes wave-slow {
-  0%, 100% {
-    transform: translateY(0px) translateX(0px) scale(1);
+  .field {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid #7f9498;
+    background: #fff;
   }
-  33% {
-    transform: translateY(-30px) translateX(20px) scale(1.05);
+  .field-label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
   }
-  66% {
-    transform: translateY(-15px) translateX(-10px) scale(0.98);
-  }
-}
 
-@keyframes ocean-wave {
-  0% {
-    transform: translate(0, 0) scale(1) rotate(0deg);
-  }
-  25% {
-    transform: translate(40px, -60px) scale(1.15) rotate(90deg);
-  }
-  50% {
-    transform: translate(0, -40px) scale(1.05) rotate(180deg);
-  }
-  75% {
-    transform: translate(-40px, -30px) scale(0.95) rotate(270deg);
-  }
-  100% {
-    transform: translate(0, 0) scale(1) rotate(360deg);
-  }
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-15px) rotate(5deg);
-  }
-}
-
-@keyframes shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes marquee {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
+  /* Línea de puntadas: separa secciones y marca dónde estás. */
+  .stitch {
+    height: 3px;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--color-coral) 0 14px,
+      transparent 14px 22px
+    );
   }
 }
 
-@keyframes blob {
-  0% {
-    transform: translate(0px, 0px) scale(1) rotate(0deg);
-  }
-  33% {
-    transform: translate(30px, -50px) scale(1.2) rotate(120deg);
-  }
-  66% {
-    transform: translate(-20px, 20px) scale(0.8) rotate(240deg);
-  }
-  100% {
-    transform: translate(0px, 0px) scale(1) rotate(360deg);
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
-
-@keyframes pulse-slow {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.95;
-    transform: scale(1.02);
-  }
-}
-
-@keyframes slow-zoom {
-  0% {
-    transform: scale(1);
-  }
-  100% {
-    transform: scale(1.1);
-  }
-}
-
-@keyframes slide-in-from-top {
-  0% {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fade-in {
-  animation: fade-in 0.6s ease-out;
-}
-
-.animate-fade-in-up {
-  animation: fade-in-up 0.8s ease-out;
-}
-
-.animate-wave {
-  animation: wave 3s ease-in-out infinite;
-}
-
-.animate-wave-slow {
-  animation: wave-slow 6s ease-in-out infinite;
-}
-
-.animate-ocean-wave {
-  animation: ocean-wave 12s ease-in-out infinite;
-}
-
-.animate-float {
-  animation: float 4s ease-in-out infinite;
-}
-
-.animate-shimmer {
-  animation: shimmer 3s ease-in-out infinite;
-}
-
-.animate-marquee {
-  animation: marquee 20s linear infinite;
-}
-
-.animate-blob {
-  animation: blob 8s infinite;
-}
-
-.animate-pulse-slow {
-  animation: pulse-slow 4s ease-in-out infinite;
-}
-
-.animate-slow-zoom {
-  animation: slow-zoom 20s ease-out forwards;
-}
-
-.animate-in {
-  animation: slide-in-from-top 0.5s ease-out;
-}
-
-.slide-in-from-top {
-  animation: slide-in-from-top 0.5s ease-out;
-}
-
-.animation-delay-200 {
-  animation-delay: 0.2s;
-}
-
-.animation-delay-400 {
-  animation-delay: 0.4s;
-}
-
-.animation-delay-600 {
-  animation-delay: 0.6s;
-}
-
-.animation-delay-1000 {
-  animation-delay: 1s;
-}
-
-.animation-delay-2000 {
-  animation-delay: 2s;
-}
-
-.animation-delay-3000 {
-  animation-delay: 3s;
-}
-
-.animation-delay-4000 {
-  animation-delay: 4s;
-}
-
