@@ -85,7 +85,7 @@ Opción B - MongoDB Atlas (recomendado):
 6. **Crear usuario administrador**
 
 ```bash
-node scripts/create-admin.js
+ADMIN_PASSWORD="una-clave-larga" node scripts/create-admin.js
 ```
 
 Credenciales por defecto:

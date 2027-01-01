@@ -18,9 +18,11 @@ async function createAdmin() {
         await mongoose.connect(MONGODB_URI);
         console.log('✓ Conectado a MongoDB');
 
-        // Generar credenciales seguras
         const adminEmail = 'admin@bikimar.com';
-        const adminPassword = 'CLAVE_ELIMINADA';
+        const adminPassword = process.env.ADMIN_PASSWORD;
+        if (!adminPassword || adminPassword.length < 12) {
+            throw new Error('Definí ADMIN_PASSWORD (12 caracteres o más) antes de ejecutar este script');
+        }
 
         // Verificar si ya existe un admin
         const existingAdmin = await User.findOne({ email: adminEmail });
@@ -33,7 +35,6 @@ async function createAdmin() {
             await existingAdmin.save();
             console.log('✓ Usuario admin actualizado exitosamente:');
             console.log(`  Email: ${adminEmail}`);
-            console.log(`  Password: ${adminPassword}`);
             console.log('\n⚠ GUARDA ESTAS CREDENCIALES EN UN LUGAR SEGURO\n');
             process.exit(0);
         }
@@ -50,7 +51,6 @@ async function createAdmin() {
 
         console.log('✓ Usuario admin creado exitosamente:');
         console.log(`  Email: ${adminEmail}`);
-        console.log(`  Password: ${adminPassword}`);
         console.log('\n⚠ GUARDA ESTAS CREDENCIALES EN UN LUGAR SEGURO\n');
 
         process.exit(0);
